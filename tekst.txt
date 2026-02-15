@@ -1,0 +1,7 @@
+netlify/
+└── functions/
+    ├── search-products.js
+    ├── trending.js
+    ├── track-click.js
+    ├── stripe-subscribe.js
+    └── stripe-webhook.js

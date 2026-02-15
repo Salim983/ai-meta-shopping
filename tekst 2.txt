@@ -1,0 +1,52 @@
+import { createClient } from '@supabase/supabase-js'
+import OpenAI from 'openai'
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+)
+
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+})
+
+export async function handler(event) {
+  try {
+    const { q } = event.queryStringParameters
+    if (!q) {
+      return { statusCode: 400, body: 'Missing query' }
+    }
+
+    // 1️⃣ Log search
+    await supabase.from('search_logs').insert({ query: q })
+
+    // 2️⃣ Generate embedding
+    const embeddingResponse = await openai.embeddings.create({
+      model: 'text-embedding-3-small',
+      input: q,
+    })
+
+    const embedding = embeddingResponse.data[0].embedding
+
+    // 3️⃣ Vector similarity search
+    const { data: products, error } = await supabase.rpc(
+      'match_products',
+      {
+        query_embedding: embedding,
+        match_threshold: 0.7,
+        match_count: 20,
+      }
+    )
+
+    if (error) throw error
+
+    // 4️⃣ Ranking formula
+    const ranked = products.map(p => {
+      const reviewScore = p.rating / 5
+      const priceScore = 1 / p.price
+      const shippingScore = 1 / p.shipping_days
+
+      let finalScore =
+        0.4 * p.similarity +
+        0.2 * reviewScore +
+        0.
